@@ -6,16 +6,15 @@ import {
 	Modal,
 	Notice,
 	Plugin,
+	PluginManifest,
 	PluginSettingTab,
 	Setting,
-	TFile,
 } from "obsidian";
-import { createRoot, Root } from "react-dom/client";
-import { AppContext, AppInitializer } from "./context/AppContext";
-import { TaskView } from "./components/TaskView";
-import { TaskManager } from "./TaskManager";
-import { TaskMetaDataService } from "./services/TaskMetaDataService";
-import { FileStorageAdapter } from "./adapters/FileStorageAdapter";
+import { Root } from "react-dom/client";
+import { TaskManager } from "./workers/TaskManager";
+import { ObsidianFileProvider } from "./providers/ObsidianFileProvider";
+import { TaskProcessor } from "./workers/TaskProcessor";
+import { ObsidianContentService } from "./services/ObsidianContentService";
 
 // Remember to rename these classes and interfaces!
 
@@ -29,38 +28,57 @@ const DEFAULT_SETTINGS: MyPluginSettings = {
 
 export default class MyPlugin extends Plugin {
 	settings: MyPluginSettings;
-
-	private service = new TaskMetaDataService(
-		this.app.metadataCache,
-		this.app.vault
-	);
+	private obsidianFileProvider: ObsidianFileProvider;
+	private obsidianContentService: ObsidianContentService;
+	private taskProcessor: TaskProcessor;
 	private taskManager: TaskManager;
-	private fileStorage: FileStorageAdapter = new FileStorageAdapter(this.app)
+
+	constructor(app: App, manifest: PluginManifest) {
+		super(app, manifest);
+		this.obsidianFileProvider = new ObsidianFileProvider(this.app);
+		this.obsidianContentService = new ObsidianContentService(this.app);
+		this.taskProcessor = new TaskProcessor(
+			this.obsidianFileProvider,
+			this.obsidianContentService
+		);
+		this.taskManager = new TaskManager(
+			this.obsidianFileProvider,
+			this.taskProcessor
+		);
+	}
 
 	async onload() {
-		AppInitializer.initialize(this.app);
-		await this.loadSettings();
+		try {
+			await this.taskManager.ensurePersisted();
+		} catch (error) {
+			console.log("Plugin inizialization failed", error);
+		}
 
-		this.registerTaskLanguage();
+		// await this.taskManager.write();
 
-		this.registerEvent(
-			this.app.workspace.on("file-open", async (file: TFile | null) => {
-				console.log("file-open");
+		// AppInitializer.initialize(this.app);
+		// await this.loadSettings();
 
-				if (file) {
-					this.taskManager = new TaskManager(
-						await this.service.taskFromFile(file)
-					);
+		// this.registerTaskLanguage();
 
-					const tasks = this.service.taskFromFile(file);
-					console.log("tasks:", tasks);
+		// this.registerEvent(
+		// 	this.app.workspace.on("file-open", async (file: TFile | null) => {
+		// 		console.log("file-open");
 
-					this.registerMarkdownPostProcessor((element, context) => {
-						this.taskManager.hideAllTasks(element);
-					});
-				}
-			})
-		);
+		// 		if (file) {
+		// 			// this.taskManager = new TaskManager(
+		// 			// 	await this.service.taskFromFile(file)
+		// 			// );
+
+		// 			const tasks = await this.service.taskFromFile(file);
+		// 			console.log("tasks:", tasks);
+
+		// 			// this.registerMarkdownPostProcessor((element, context) => {
+		// 			// 	this.taskManager.hideAllTasks(element);
+		// 			// });
+		// 		}
+		// 	})
+		// );
 
 		// const file = this.app.workspace.getActiveFile();
 
@@ -132,7 +150,7 @@ export default class MyPlugin extends Plugin {
 			window.setInterval(() => console.log("setInterval"), 5 * 60 * 1000)
 		);
 
-		this.fileStorage.read()
+		// this.fileStorage.read();
 	}
 
 	onunload() {}

@@ -2,21 +2,19 @@ import { App, FileSystemAdapter, normalizePath } from "obsidian";
 import { IStorageAdapter } from "src/interfaces/IStorageAdapter";
 import { writeFile } from "fs/promises";
 import { normalize } from "path";
+import { ITask } from "src/interfaces/ITask";
+import { DEFAULT_PATH } from "src/contants";
 
 export class FileStorageAdapter implements IStorageAdapter {
-	private readonly DEFAULT_PATH = "plugins/obsidian-sample-plugin/data.json";
-
 	constructor(private app: App) {
-		this.exitstFile().then((result) => {
-			if (result) return;
-			else this.defaulData();
-		});
+		// this.exitstFile().then((result) => {
+		// 	if (result) return;
+		// 	else this.defaulData();
+		// });
 	}
 
 	private async exitstFile(): Promise<boolean> {
-		return await this.app.vault.adapter.exists(
-			normalizePath(this.DEFAULT_PATH)
-		);
+		return await this.app.vault.adapter.exists(normalizePath(DEFAULT_PATH));
 	}
 
 	private async defaulData() {
@@ -24,7 +22,7 @@ export class FileStorageAdapter implements IStorageAdapter {
 			if (isFileSystemAdapter(this.app.vault.adapter)) {
 				const absPath = `${this.app.vault.adapter.getBasePath()}/${
 					this.app.vault.configDir
-				}/${this.DEFAULT_PATH}`;
+				}/${DEFAULT_PATH}`;
 				await writeFile(normalize(absPath), "{}");
 			}
 		} catch (error) {
@@ -35,7 +33,7 @@ export class FileStorageAdapter implements IStorageAdapter {
 	async read(): Promise<string> {
 		try {
 			const content = this.app.vault.adapter.read(
-				normalize(`${this.app.vault.configDir}/${this.DEFAULT_PATH}`)
+				normalize(`${this.app.vault.configDir}/${DEFAULT_PATH}`)
 			);
 			return content;
 		} catch (e) {
@@ -43,6 +41,8 @@ export class FileStorageAdapter implements IStorageAdapter {
 			throw e;
 		}
 	}
+
+	async write(task: ITask) {}
 }
 
 function isFileSystemAdapter(adapter: any): adapter is FileSystemAdapter {
